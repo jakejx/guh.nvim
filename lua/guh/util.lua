@@ -104,6 +104,13 @@ function M.parse_target(arg)
     return { owner = owner, repo = repo, branch = val }
   end
 
+  -- Actions job: "owner/repo/actions/runs/<run_id>/job/<job_id>" (trailing "?pr=N" etc. ignored).
+  local run_id, job_id
+  owner, repo, run_id, job_id = path:match('^([%w%._-]+)/([%w%._-]+)/actions/runs/(%d+)/job/(%d+)')
+  if owner then
+    return { owner = owner, repo = repo, run_id = tonumber(run_id), job_id = tonumber(job_id) }
+  end
+
   local kind
   -- No `$` anchor: ignore any trailing tab segment ("…/pull/13/changes?w=1", "…/files", "…/commits").
   owner, repo, kind, val = path:match('^([%w%._-]+)/([%w%._-]+)/(%w+)/(%w+)')

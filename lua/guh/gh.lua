@@ -981,6 +981,35 @@ function M.get_pr_ci_log(job_id, repo, on_result)
   )
 end
 
+--- Fetches one Actions workflow job (REST) as a `CIJob`, plus its head commit SHA.
+---
+--- @param job_id integer Workflow job ID.
+--- @param repo string "owner/repo"
+--- @param on_result fun(job?: CIJob, head_sha?: string, err?: string)
+function M.get_ci_job(job_id, repo, on_result)
+  vim.validate('repo', repo, 'string')
+  util.system({ 'gh', 'api', f('repos/%s/actions/jobs/%s', repo, tostring(job_id)) }, nil, function(r)
+    local j = r.code == 0 and parse_or_default(r.stdout or '', nil) or nil
+    if type(j) ~= 'table' or not j.id then
+      return on_result(nil, nil, ('Failed to fetch CI job %s: %s'):format(job_id, vim.trim(r.stderr or '')))
+    end
+    local workflow = j.workflow_name
+    --- @type CIJob
+    local job = {
+      databaseId = j.id,
+      runId = j.run_id,
+      workflowName = workflow,
+      -- Match `ci_jobs_from_contexts`: "<workflow>: <job>".
+      name = workflow and ('%s: %s'):format(workflow, j.name) or j.name,
+      conclusion = j.conclusion,
+      status = j.status,
+      startedAt = j.started_at,
+      url = j.html_url,
+    }
+    on_result(job, j.head_sha)
+  end)
+end
+
 --- Concurrently fetches CI logs for the given `jobs`. Invokes `on_result()` in completion order.
 --- Skips jobs for which `skip(job)` returns true (e.g. already populated buf).
 ---

@@ -999,6 +999,16 @@ describe('util', function()
       parse_target('guh://justinmk/guh.nvim/commit/a1b2c3d')
     )
 
+    -- Actions job URL.
+    t.eq(
+      { owner = 'org', repo = 'project-name', run_id = 45124751020, job_id = 137528028936 },
+      parse_target('https://github.com/org/project-name/actions/runs/45124751020/job/137528028936')
+    )
+    t.eq(
+      { owner = 'org', repo = 'project-name', run_id = 45124751020, job_id = 137528028936 },
+      parse_target('https://github.com/org/project-name/actions/runs/45124751020/job/137528028936?pr=12')
+    )
+
     -- Branch: "owner/repo/tree/<branch>". Branch name may contain "/".
     t.eq(
       { owner = 'neovim', repo = 'neovim', branch = 'release-0.11' },

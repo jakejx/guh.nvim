@@ -145,8 +145,11 @@ function M.select(args, id, repo)
 
   -- `:Guh .` reads cWORD.
   -- Flash the cWORD (bonus: also for `:Guh <cWORD>`).
-  if arg == '.' or arg == vim.fn.expand('<cWORD>') then
-    arg = vim.fn.expand('<cWORD>')
+  -- `expand('<cWORD>')` throws E348 if there is no word under the cursor (e.g. empty buffer).
+  local ok_cword, cword = pcall(vim.fn.expand, '<cWORD>')
+  cword = ok_cword and cword or ''
+  if arg == '.' or (arg ~= '' and arg == cword) then
+    arg = cword
     local row, col = unpack(vim.api.nvim_win_get_cursor(0))
     local on_blank = vim.api.nvim_get_current_line():sub(col + 1, col + 1):match('%S') == nil
     local _, c = unpack(vim.fn.searchpos([[\v(^|\s)@<=\S]], on_blank and 'cnW' or 'bcnW'))
@@ -187,7 +190,7 @@ function M.select(args, id, repo)
     repo = repo or (target and target.owner and ('%s/%s'):format(target.owner, target.repo)) or resolve_repo()
   end
   -- PR/issue/commit target needs a repo; bare `:Guh` falls back to status if none resolves.
-  if target and (target.id or target.sha) and not repo then
+  if target and (target.id or target.sha or target.job_id) and not repo then
     util.msg('Failed to get repo info', vim.log.levels.ERROR)
     return
   end
@@ -212,6 +215,8 @@ function M.select(args, id, repo)
     M.show_repo(focus, repo) -- No args, but resolved a repo.
   elseif not target then
     M.show_status(focus) -- No args, no repo: guh://status.
+  elseif target.job_id then
+    M.show_job_log(target.job_id, repo)
   elseif target.sha then
     M.show_commit(target.sha, repo, focus)
   elseif target.branch then
@@ -336,6 +341,29 @@ local function show_ci_log(job, pr_id, repo, sha, jobs)
       return util.msg(('failed to get CI log: %s'):format(err), vim.log.levels.WARN)
     end
     render_ci_log(buf, logs)
+  end)
+end
+
+--- Shows the log for an Actions job by ID (e.g. from a ".../actions/runs/<run>/job/<job>" URL).
+--- The log buf is commit-scoped (like logs opened from a `commit/…` buf): "R" picks among the
+--- commit's CI jobs.
+---
+--- @param job_id integer Workflow job ID.
+--- @param repo string "owner/name"
+function M.show_job_log(job_id, repo)
+  -- Cache hit: reuse the job metadata stashed on the existing (rendered) buf.
+  local existing = state.get_buf('prlogs', repo, job_id, false)
+  local eb = existing and state.get_b_guh(existing)
+  if eb and eb.ci_job and not util.buf_empty(existing) then
+    return show_ci_log(eb.ci_job, eb.ci_sha == nil and eb.id or nil, repo, eb.ci_sha, eb.ci_jobs)
+  end
+  local done = util.progress(('Loading CI job %s...'):format(job_id))
+  gh.get_ci_job(job_id, repo, function(job, sha, err)
+    if not job then
+      return done('failed', err)
+    end
+    done('success')
+    show_ci_log(job, nil, repo, sha, { job })
   end)
 end
 

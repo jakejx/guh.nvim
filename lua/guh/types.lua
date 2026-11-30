@@ -12,6 +12,8 @@
 --- @field id? integer PR/issue number.
 --- @field sha? string Commit SHA.
 --- @field branch? string Branch name (from "owner/repo/tree/<branch>").
+--- @field run_id? integer Actions workflow run ID (from "owner/repo/actions/runs/<run>/job/<job>").
+--- @field job_id? integer Actions workflow job ID.
 --- @field is_pr? boolean nil = unknown (probe needed).
 --- @field status? boolean true = the global `guh://status` page.
 
